@@ -1,0 +1,153 @@
+
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberBug Hybrid V2</title>
+<style>
+body {
+  background:#101827;
+  color:#e5e7eb;
+  font-family:Arial,sans-serif;
+  padding:20px;
+}
+.card {
+  background:#1e293b;
+  padding:18px;
+  border-radius:12px;
+  margin:12px 0;
+}
+input,button {
+  padding:12px;
+  margin:5px 0;
+  width:100%;
+  box-sizing:border-box;
+  border-radius:8px;
+}
+button {
+  background:#0284c7;
+  color:white;
+  border:0;
+}
+</style>
+</head>
+<body>
+<h1>CyberBug Hybrid V2</h1>
+<p>Authorized Security Assessment Platform</p>
+
+<div class="card">
+<h3>Login / Register</h3>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="register()">Register</button>
+<button onclick="login()">Login</button>
+<button onclick="logout()">Logout</button>
+<p id="auth"></p>
+</div>
+
+<div class="card">
+<h3>Tambah Target</h3>
+<input id="target" placeholder="https://domain-milikmu.com">
+<label>
+<input type="checkbox" id="authorized" style="width:auto">
+Saya memiliki izin tertulis untuk menguji target ini
+</label>
+<button onclick="addTarget()">Simpan Target</button>
+</div>
+
+<div class="card">
+<h3>Daftar Target</h3>
+<div id="targets">Belum ada data</div>
+</div>
+
+<script type="module">
+import { createClient }
+from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://avzqkztoaycmipepjzxl.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_XcRzYHPKfrwnKKJuTzhOBA_ErsCpmfX";
+
+const db = createClient(SUPABASE_URL, SUPABA);
+
+async function register() {
+  const { error } = await db.auth.signUp({
+    email: document.getElementById("email").value,
+    password: document.getElementById("password").value
+  });
+  document.getElementById("auth").textContent =
+    error ? error.message : "Registrasi berhasil. Periksa email.";
+}
+
+async function login() {
+  const { error } = await db.auth.signInWithPassword({
+    email: document.getElementById("email").value,
+    password: document.getElementById("password").value
+  });
+  document.getElementById("auth").textContent =
+    error ? error.message : "Login berhasil";
+  if (!error) loadTargets();
+}
+
+async function logout() {
+  await db.auth.signOut();
+  document.getElementById("auth").textContent = "Logout berhasil";
+  document.getElementById("targets").textContent = "";
+}
+
+async function addTarget() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return alert("Login terlebih dahulu");
+
+  const url = document.getElementById("target").value.trim();
+  if (!url.startsWith("https://")) {
+    return alert("Gunakan URL HTTPS");
+  }
+
+  const authorized = document.getElementById("authorized").checked;
+
+  const { error } = await db.from("targets").insert({
+    owner_id: user.id,
+    url,
+    authorized
+  });
+
+  if (error) alert(error.message);
+  else {
+    alert("Target disimpan");
+    loadTargets();
+  }
+}
+
+async function loadTargets() {
+  const { data, error } = await db.from("targets")
+    .select("id,url,authorized,created_at")
+    .order("created_at", { ascending:false });
+
+  if (error) return;
+
+  document.getElementById("targets").innerHTML =
+    data.map(t =>
+      `<p>${escapeHTML(t.url)} — ${
+        t.authorized ? "Authorized" : "Belum diotorisasi"
+      }</p>`
+    ).join("");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+document.getElementById("auth").textContent = "Silakan login";
+window.register = register;
+window.login = login;
+window.logout = logout;
+window.addTarget = addTarget;
+</script>
+</body>
+</html>
+
